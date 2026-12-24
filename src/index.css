@@ -66,8 +66,7 @@
 
 /* Bottom sheet on phones, centred dialog from sm up */
 .sheet {
-  overscroll-behavior: contain;
-  @apply w-full max-w-full max-h-[92dvh] mt-auto mb-0 mx-auto bg-white text-ink rounded-t-3xl shadow-raised overflow-y-auto sm:max-w-md sm:my-auto sm:rounded-3xl;
+  @apply w-full max-w-full max-h-[92dvh] mt-auto mb-0 mx-auto bg-white text-ink rounded-t-3xl shadow-raised overflow-hidden sm:max-w-md sm:my-auto sm:rounded-3xl;
 }
 .sheet::backdrop {
   background: rgb(31 41 51 / 0.45);
