@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Sheet from './Sheet'
-import { ACTIVITIES, INTENSITIES, calculateActivity, formatKm } from '../lib/fitness'
+import { IntensityPicker, TypePicker } from './ActivityPickers'
+import { calculateActivity, formatKm } from '../lib/fitness'
 import { dayKey, timeKey } from '../lib/dates'
 
 const PRESETS = [15, 30, 45, 60]
@@ -16,10 +17,17 @@ export default function ActivityModal({ log, profile, onSave, onClose }) {
   const duration = Number(minutes)
   const durationOk = Number.isInteger(duration) && duration >= 1 && duration <= 600
   const whenOk = Boolean(date && time) && `${date}T${time}` <= `${dayKey()}T${timeKey()}`
-  const result = calculateActivity(
-    { type, intensity, duration: durationOk ? duration : 0 },
-    profile,
-  )
+  // Changing only the date or time keeps the numbers recorded for the workout.
+  const unchanged =
+    log && type === log.type && intensity === log.intensity && duration === log.duration
+  const result = unchanged
+    ? {
+        heartPoints: log.heartPoints,
+        calories: log.calories,
+        steps: log.steps,
+        distance: log.distance,
+      }
+    : calculateActivity({ type, intensity, duration: durationOk ? duration : 0 }, profile)
 
   function submit(e) {
     e.preventDefault()
@@ -31,27 +39,7 @@ export default function ActivityModal({ log, profile, onSave, onClose }) {
   return (
     <Sheet title={log ? 'Edit activity' : 'Log activity'} onClose={onClose}>
       <form onSubmit={submit} noValidate className="space-y-5">
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium text-muted">Activity</legend>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-            {Object.entries(ACTIVITIES).map(([name, { icon: Icon }]) => (
-              <label
-                key={name}
-                className="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-line px-1 py-3 text-center text-xs font-medium text-muted has-checked:border-move has-checked:bg-move-soft has-checked:text-move-dark has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-move"
-              >
-                <input
-                  type="radio"
-                  name="type"
-                  className="sr-only"
-                  checked={type === name}
-                  onChange={() => setType(name)}
-                />
-                <Icon size={22} aria-hidden="true" />
-                {name}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <TypePicker value={type} onChange={setType} />
 
         <div>
           <label htmlFor="duration" className="mb-2 block text-sm font-medium text-muted">
@@ -88,26 +76,7 @@ export default function ActivityModal({ log, profile, onSave, onClose }) {
           </p>
         </div>
 
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium text-muted">Intensity</legend>
-          <div className="grid grid-cols-3 rounded-xl bg-canvas p-1">
-            {INTENSITIES.map((name) => (
-              <label
-                key={name}
-                className="flex h-10 cursor-pointer items-center justify-center rounded-lg text-sm font-medium text-muted has-checked:bg-white has-checked:text-move-dark has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-move"
-              >
-                <input
-                  type="radio"
-                  name="intensity"
-                  className="sr-only"
-                  checked={intensity === name}
-                  onChange={() => setIntensity(name)}
-                />
-                {name}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <IntensityPicker value={intensity} onChange={setIntensity} />
 
         <div>
           <div className="grid grid-cols-2 gap-3">

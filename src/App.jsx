@@ -1,12 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, House, Plus, UserRound } from 'lucide-react'
+import { Activity, House, Play, Plus, UserRound } from 'lucide-react'
 import Dashboard from './components/Dashboard'
 import History from './components/History'
 import Profile from './components/Profile'
 import ActivityModal from './components/ActivityModal'
 import StepsModal from './components/StepsModal'
+import WorkoutModal from './components/WorkoutModal'
+import WorkoutBar from './components/WorkoutBar'
 import { downloadBackup, loadState, newId, sampleState, saveState } from './lib/storage'
-import { dayKey, parseDay } from './lib/dates'
+import { dayKey, parseDay, timeKey } from './lib/dates'
+import { calculateActivity } from './lib/fitness'
+import {
+  elapsedMs,
+  loadWorkout,
+  pauseWorkout,
+  resumeWorkout,
+  saveWorkout,
+  startWorkout,
+} from './lib/workout'
 
 const TABS = [
   { id: 'home', label: 'Home', title: 'Today', icon: House },
@@ -58,13 +69,15 @@ function NavLinks({ tab, className }) {
 
 export default function App() {
   const [state, setState] = useState(loadState)
-  const [modal, setModal] = useState(null) // { kind: 'activity', log? } | { kind: 'steps' }
+  const [modal, setModal] = useState(null) // { kind: 'activity', log? } | { kind: 'steps' | 'workout' }
+  const [workout, setWorkout] = useState(loadWorkout) // the live workout, if any
   const [toast, setToast] = useState(null) // { message, undo? }
   const [saveFailed, setSaveFailed] = useState(false)
   const tab = useHashTab()
   const today = useToday()
 
   useEffect(() => setSaveFailed(!saveState(state)), [state])
+  useEffect(() => saveWorkout(workout), [workout])
 
   useEffect(() => {
     if (!toast) return
@@ -116,6 +129,35 @@ export default function App() {
     setToast({ message: 'Steps updated' })
   }
 
+  function finishWorkout() {
+    const { type, intensity, startedAt } = workout
+    const minutes = elapsedMs(workout) / 60_000
+    const started = new Date(startedAt)
+    // Totals use the exact time; the log shows completed minutes.
+    const entry = {
+      id: newId(),
+      type,
+      intensity,
+      duration: Math.floor(minutes),
+      date: dayKey(started),
+      time: timeKey(started),
+      ...calculateActivity({ type, intensity, duration: minutes }, state.profile),
+    }
+    setState((s) => ({ ...s, logs: [...s.logs, entry] }))
+    setWorkout(null)
+    setModal(null)
+    setToast({
+      message: `${type} saved: ${entry.duration} min, ${entry.heartPoints} pts, ${entry.calories} kcal`,
+    })
+  }
+
+  function discardWorkout() {
+    setWorkout(null)
+    setModal(null)
+    setToast({ message: 'Workout discarded', undo: () => setWorkout(workout) })
+  }
+
+  const openWorkout = () => setModal({ kind: 'workout' })
   const openLogger = () => setModal({ kind: 'activity' })
 
   return (
@@ -137,6 +179,7 @@ export default function App() {
             Log Activity
           </button>
         </div>
+        {workout && <WorkoutBar workout={workout} onOpen={openWorkout} />}
       </header>
 
       <main className="mx-auto max-w-6xl px-4 pt-3 pb-44 sm:px-6 md:pb-20">
@@ -145,18 +188,28 @@ export default function App() {
             Your browser is blocking storage, so changes will be lost when you close this page.
           </p>
         )}
-        <div className={`mb-5 ${tab === 'home' ? '' : 'mx-auto max-w-2xl'}`}>
-          <h1 className="text-3xl font-semibold tracking-tight">
-            {TABS.find((t) => t.id === tab).title}
-          </h1>
-          {tab === 'home' && (
-            <p className="text-muted">
-              {parseDay(today).toLocaleDateString(undefined, {
-                weekday: 'long',
-                month: 'long',
-                day: 'numeric',
-              })}
-            </p>
+        <div
+          className={`mb-5 flex flex-wrap items-center justify-between gap-3 ${tab === 'home' ? '' : 'mx-auto max-w-2xl'}`}
+        >
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight">
+              {TABS.find((t) => t.id === tab).title}
+            </h1>
+            {tab === 'home' && (
+              <p className="text-muted">
+                {parseDay(today).toLocaleDateString(undefined, {
+                  weekday: 'long',
+                  month: 'long',
+                  day: 'numeric',
+                })}
+              </p>
+            )}
+          </div>
+          {!workout && tab !== 'profile' && (
+            <button type="button" className="btn-outline h-11 bg-white" onClick={openWorkout}>
+              <Play size={18} aria-hidden="true" />
+              Start workout
+            </button>
           )}
         </div>
 
@@ -247,6 +300,18 @@ export default function App() {
           log={modal.log}
           profile={state.profile}
           onSave={saveActivity}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal?.kind === 'workout' && (
+        <WorkoutModal
+          workout={workout}
+          profile={state.profile}
+          onStart={(type, intensity) => setWorkout(startWorkout(type, intensity))}
+          onPause={() => setWorkout(pauseWorkout(workout))}
+          onResume={() => setWorkout(resumeWorkout(workout))}
+          onFinish={finishWorkout}
+          onDiscard={discardWorkout}
           onClose={() => setModal(null)}
         />
       )}

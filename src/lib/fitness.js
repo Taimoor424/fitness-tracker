@@ -37,16 +37,20 @@ export const ACTIVITIES = {
 
 const strideKm = (heightCm, fraction) => (heightCm * fraction) / 100_000
 
+export const caloriesBurned = ({ type, intensity, duration }, profile) =>
+  (ACTIVITIES[type].met[intensity] * profile.weight * duration) / 60
+
+// duration is in minutes and may be fractional (live workouts).
 export function calculateActivity({ type, intensity, duration }, profile) {
   const activity = ACTIVITIES[type]
-  const steps = activity.cadence ? activity.cadence[intensity] * duration : 0
+  const steps = activity.cadence ? Math.round(activity.cadence[intensity] * duration) : 0
   let distance = 0
   if (activity.stride) distance = steps * strideKm(profile.height, activity.stride)
   else if (activity.speed) distance = (activity.speed[intensity] * duration) / 60
 
   return {
-    heartPoints: POINTS_PER_MINUTE[intensity] * duration,
-    calories: Math.round((activity.met[intensity] * profile.weight * duration) / 60),
+    heartPoints: Math.floor(POINTS_PER_MINUTE[intensity] * duration),
+    calories: Math.round(caloriesBurned({ type, intensity, duration }, profile)),
     steps,
     distance: Math.round(distance * 100) / 100,
   }
