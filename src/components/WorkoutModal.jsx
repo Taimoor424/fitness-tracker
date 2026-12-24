@@ -8,9 +8,9 @@ import { MAX_WORKOUT_MS, MIN_WORKOUT_MS, formatClock, useElapsed } from '../lib/
 const RADIUS = 104
 const LENGTH = 2 * Math.PI * RADIUS
 
-function Setup({ profile, onStart }) {
-  const [type, setType] = useState('Walking')
-  const [intensity, setIntensity] = useState('Moderate')
+function Setup({ profile, preset, onStart }) {
+  const [type, setType] = useState(preset?.type ?? 'Walking')
+  const [intensity, setIntensity] = useState(preset?.intensity ?? 'Moderate')
   const points = POINTS_PER_MINUTE[intensity]
   const calories = caloriesBurned({ type, intensity, duration: 1 }, profile)
 
@@ -124,13 +124,13 @@ function Live({ workout, profile, onPause, onResume, onFinish, onDiscard }) {
   )
 }
 
-export default function WorkoutModal({ workout, profile, onStart, onClose, ...actions }) {
+export default function WorkoutModal({ workout, profile, preset, onStart, onClose, ...actions }) {
   return (
     <Sheet title={workout ? workout.type : 'Start workout'} onClose={onClose}>
       {workout ? (
         <Live workout={workout} profile={profile} {...actions} />
       ) : (
-        <Setup profile={profile} onStart={onStart} />
+        <Setup profile={profile} preset={preset} onStart={onStart} />
       )}
     </Sheet>
   )

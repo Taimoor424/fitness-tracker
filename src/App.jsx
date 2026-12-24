@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, House, Play, Plus, UserRound } from 'lucide-react'
+import { Activity, Dumbbell, House, Play, Plus, UserRound } from 'lucide-react'
 import Dashboard from './components/Dashboard'
+import Exercises from './components/Exercises'
+import ExerciseModal from './components/ExerciseModal'
 import History from './components/History'
 import Profile from './components/Profile'
 import ActivityModal from './components/ActivityModal'
@@ -9,6 +11,7 @@ import WorkoutModal from './components/WorkoutModal'
 import WorkoutBar from './components/WorkoutBar'
 import { downloadBackup, loadState, newId, sampleState, saveState } from './lib/storage'
 import { dayKey, parseDay, timeKey } from './lib/dates'
+import { CATEGORIES } from './lib/exercises'
 import { calculateActivity } from './lib/fitness'
 import {
   elapsedMs,
@@ -20,7 +23,8 @@ import {
 } from './lib/workout'
 
 const TABS = [
-  { id: 'home', label: 'Home', title: 'Today', icon: House },
+  { id: 'home', label: 'Home', title: 'Today', icon: House, wide: true },
+  { id: 'exercises', label: 'Exercises', title: 'Exercises', icon: Dumbbell, wide: true },
   { id: 'activity', label: 'Activity', title: 'Activity history', icon: Activity },
   { id: 'profile', label: 'Profile', title: 'Goals and profile', icon: UserRound },
 ]
@@ -69,11 +73,13 @@ function NavLinks({ tab, className }) {
 
 export default function App() {
   const [state, setState] = useState(loadState)
-  const [modal, setModal] = useState(null) // { kind: 'activity', log? } | { kind: 'steps' | 'workout' }
+  const [modal, setModal] = useState(null) // { kind: 'activity', log? } | { kind: 'steps' } |
+  // { kind: 'workout', preset? } | { kind: 'exercise', exercise }
   const [workout, setWorkout] = useState(loadWorkout) // the live workout, if any
   const [toast, setToast] = useState(null) // { message, undo? }
   const [saveFailed, setSaveFailed] = useState(false)
   const tab = useHashTab()
+  const page = TABS.find((t) => t.id === tab)
   const today = useToday()
 
   useEffect(() => setSaveFailed(!saveState(state)), [state])
@@ -171,7 +177,7 @@ export default function App() {
           <nav aria-label="Main" className="hidden gap-1 md:flex">
             <NavLinks
               tab={tab}
-              className="flex h-11 items-center gap-2 rounded-full px-4 font-medium text-muted hover:text-ink aria-[current=page]:bg-move-soft aria-[current=page]:text-move-dark"
+              className="flex h-11 items-center gap-2 rounded-full px-3 font-medium text-muted hover:text-ink lg:px-4 max-lg:[&>svg]:hidden aria-[current=page]:bg-move-soft aria-[current=page]:text-move-dark"
             />
           </nav>
           <button type="button" className="btn-primary h-11 max-md:hidden" onClick={openLogger}>
@@ -189,11 +195,11 @@ export default function App() {
           </p>
         )}
         <div
-          className={`mb-5 flex flex-wrap items-center justify-between gap-3 ${tab === 'home' ? '' : 'mx-auto max-w-2xl'}`}
+          className={`mb-5 flex flex-wrap items-center justify-between gap-3 ${page.wide ? '' : 'mx-auto max-w-2xl'}`}
         >
           <div>
             <h1 className="text-3xl font-semibold tracking-tight">
-              {TABS.find((t) => t.id === tab).title}
+              {page.title}
             </h1>
             {tab === 'home' && (
               <p className="text-muted">
@@ -220,6 +226,13 @@ export default function App() {
             today={today}
             onEditSteps={() => setModal({ kind: 'steps' })}
             onSeeAll={() => (window.location.hash = 'activity')}
+          />
+        )}
+        {tab === 'exercises' && (
+          <Exercises
+            state={state}
+            today={today}
+            onOpen={(exercise) => setModal({ kind: 'exercise', exercise })}
           />
         )}
         {tab === 'activity' && (
@@ -264,7 +277,7 @@ export default function App() {
 
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-3 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <NavLinks
           tab={tab}
@@ -303,8 +316,19 @@ export default function App() {
           onClose={() => setModal(null)}
         />
       )}
+      {modal?.kind === 'exercise' && (
+        <ExerciseModal
+          exercise={modal.exercise}
+          workoutActive={Boolean(workout)}
+          onStart={() =>
+            setModal({ kind: 'workout', preset: CATEGORIES[modal.exercise.category].log })
+          }
+          onClose={() => setModal(null)}
+        />
+      )}
       {modal?.kind === 'workout' && (
         <WorkoutModal
+          preset={modal.preset}
           workout={workout}
           profile={state.profile}
           onStart={(type, intensity) => setWorkout(startWorkout(type, intensity))}
