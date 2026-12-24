@@ -1,0 +1,254 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Activity, House, Plus, UserRound } from 'lucide-react'
+import Dashboard from './components/Dashboard'
+import History from './components/History'
+import Profile from './components/Profile'
+import ActivityModal from './components/ActivityModal'
+import StepsModal from './components/StepsModal'
+import { loadState, newId, sampleState, saveState } from './lib/storage'
+import { dayKey, parseDay } from './lib/dates'
+
+const TABS = [
+  { id: 'home', label: 'Home', title: 'Today', icon: House },
+  { id: 'activity', label: 'Activity', title: 'Activity history', icon: Activity },
+  { id: 'profile', label: 'Profile', title: 'Goals and profile', icon: UserRound },
+]
+
+const tabFromHash = () => {
+  const id = window.location.hash.slice(1)
+  return TABS.some((t) => t.id === id) ? id : 'home'
+}
+
+function useHashTab() {
+  const [tab, setTab] = useState(tabFromHash)
+  useEffect(() => {
+    const sync = () => {
+      setTab(tabFromHash())
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [])
+  return tab
+}
+
+// Keeps "today" correct when the app stays open past midnight.
+function useToday() {
+  const [today, setToday] = useState(() => dayKey())
+  useEffect(() => {
+    const tick = () => setToday(dayKey())
+    const timer = setInterval(tick, 30_000)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [])
+  return today
+}
+
+function NavLinks({ tab, className }) {
+  return TABS.map(({ id, label, icon: Icon }) => (
+    <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined} className={className}>
+      <Icon size={20} aria-hidden="true" />
+      {label}
+    </a>
+  ))
+}
+
+export default function App() {
+  const [state, setState] = useState(loadState)
+  const [modal, setModal] = useState(null) // { kind: 'activity', log? } | { kind: 'steps' }
+  const [toast, setToast] = useState(null) // { message, undo? }
+  const [saveFailed, setSaveFailed] = useState(false)
+  const tab = useHashTab()
+  const today = useToday()
+
+  useEffect(() => setSaveFailed(!saveState(state)), [state])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(null), toast.undo ? 8000 : 3500)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  const logs = useMemo(
+    () =>
+      [...state.logs].sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`)),
+    [state.logs],
+  )
+
+  function saveActivity(entry) {
+    const editing = modal.log
+    setState((s) => ({
+      ...s,
+      logs: editing
+        ? s.logs.map((l) => (l.id === editing.id ? { ...entry, id: l.id } : l))
+        : [...s.logs, { ...entry, id: newId() }],
+    }))
+    setModal(null)
+    setToast({ message: editing ? 'Activity updated' : `${entry.type} logged` })
+  }
+
+  function deleteActivity(log) {
+    setState((s) => ({ ...s, logs: s.logs.filter((l) => l.id !== log.id) }))
+    setToast({
+      message: `${log.type} deleted`,
+      undo: () => setState((s) => ({ ...s, logs: [...s.logs, log] })),
+    })
+  }
+
+  function replaceActivity(next, message) {
+    const { logs: oldLogs, daily: oldDaily } = state
+    setState((s) => ({ ...s, ...next }))
+    setToast({
+      message,
+      undo: () => setState((s) => ({ ...s, logs: oldLogs, daily: oldDaily })),
+    })
+  }
+
+  function saveSteps(steps) {
+    setState((s) => ({ ...s, daily: { ...s.daily, [today]: { steps } } }))
+    setModal(null)
+    setToast({ message: 'Steps updated' })
+  }
+
+  const openLogger = () => setModal({ kind: 'activity' })
+
+  return (
+    <>
+      <header className="sticky top-0 z-10 bg-canvas/95">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <a href="#home" className="flex items-center gap-2.5 text-lg font-semibold">
+            <img src="/favicon.svg" alt="" className="size-7" />
+            Fitness Tracker
+          </a>
+          <nav aria-label="Main" className="hidden gap-1 md:flex">
+            <NavLinks
+              tab={tab}
+              className="flex h-11 items-center gap-2 rounded-full px-4 font-medium text-muted hover:text-ink aria-[current=page]:bg-move-soft aria-[current=page]:text-move-dark"
+            />
+          </nav>
+          <button type="button" className="btn-primary h-11 max-md:hidden" onClick={openLogger}>
+            <Plus size={20} aria-hidden="true" />
+            Log Activity
+          </button>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 pt-3 pb-44 sm:px-6 md:pb-20">
+        {saveFailed && (
+          <p role="alert" className="card mb-4 p-4 text-danger">
+            Your browser is blocking storage, so changes will be lost when you close this page.
+          </p>
+        )}
+        <div className={`mb-5 ${tab === 'home' ? '' : 'mx-auto max-w-2xl'}`}>
+          <h1 className="text-3xl font-semibold tracking-tight">
+            {TABS.find((t) => t.id === tab).title}
+          </h1>
+          {tab === 'home' && (
+            <p className="text-muted">
+              {parseDay(today).toLocaleDateString(undefined, {
+                weekday: 'long',
+                month: 'long',
+                day: 'numeric',
+              })}
+            </p>
+          )}
+        </div>
+
+        {tab === 'home' && (
+          <Dashboard
+            state={state}
+            logs={logs}
+            today={today}
+            onEditSteps={() => setModal({ kind: 'steps' })}
+            onSeeAll={() => (window.location.hash = 'activity')}
+          />
+        )}
+        {tab === 'activity' && (
+          <History
+            logs={logs}
+            today={today}
+            onEdit={(log) => setModal({ kind: 'activity', log })}
+            onDelete={deleteActivity}
+            onLog={openLogger}
+          />
+        )}
+        {tab === 'profile' && (
+          <Profile
+            goals={state.goals}
+            profile={state.profile}
+            onSave={(next) => {
+              setState((s) => ({ ...s, ...next }))
+              setToast({ message: 'Goals and profile saved' })
+            }}
+            onClear={() => replaceActivity({ logs: [], daily: {} }, 'Activity cleared')}
+            onLoadSample={() => {
+              const { logs, daily } = sampleState()
+              replaceActivity({ logs, daily }, 'Sample week loaded')
+            }}
+          />
+        )}
+      </main>
+
+      <button
+        type="button"
+        onClick={openLogger}
+        className="btn-primary fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 h-14 shadow-raised md:hidden"
+      >
+        <Plus size={22} aria-hidden="true" />
+        Log Activity
+      </button>
+
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-3 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        <NavLinks
+          tab={tab}
+          className="flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted aria-[current=page]:text-move-dark"
+        />
+      </nav>
+
+      <div
+        role="status"
+        className="pointer-events-none fixed inset-x-4 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-20 flex justify-center md:bottom-6"
+      >
+        {toast && (
+          <div className="pointer-events-auto flex min-h-12 items-center gap-2 rounded-xl bg-ink pr-2 pl-4 text-white shadow-raised">
+            <span className="py-2 pr-2">{toast.message}</span>
+            {toast.undo && (
+              <button
+                type="button"
+                className="h-11 rounded-lg px-3 font-semibold text-[#8ab4f8] hover:bg-white/10"
+                onClick={() => {
+                  toast.undo()
+                  setToast(null)
+                }}
+              >
+                Undo
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {modal?.kind === 'activity' && (
+        <ActivityModal
+          log={modal.log}
+          profile={state.profile}
+          onSave={saveActivity}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal?.kind === 'steps' && (
+        <StepsModal
+          steps={state.daily[today]?.steps ?? 0}
+          onSave={saveSteps}
+          onClose={() => setModal(null)}
+        />
+      )}
+    </>
+  )
+}

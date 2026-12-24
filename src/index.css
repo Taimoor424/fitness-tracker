@@ -1,0 +1,93 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Figtree Variable', Roboto, system-ui, sans-serif;
+
+  --color-canvas: #f6f8fb;
+  --color-ink: #1f2933;
+  --color-muted: #5b6673;
+  --color-line: #e3e8ee;
+
+  --color-move: #1a73e8;
+  --color-move-dark: #1558b8;
+  --color-move-soft: #e6effd;
+  --color-heart: #00a383;
+  --color-heart-soft: #dcf4ef;
+  --color-steps: #1e8e3e;
+  --color-steps-soft: #e3f4e7;
+  --color-energy: #0b7fab;
+  --color-energy-soft: #e0f2f9;
+  --color-danger: #c5221f;
+
+  --shadow-card: 0 1px 2px rgb(31 41 51 / 0.06), 0 2px 10px rgb(31 41 51 / 0.05);
+  --shadow-raised: 0 2px 6px rgb(31 41 51 / 0.16), 0 8px 24px rgb(31 41 51 / 0.12);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-move);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-white rounded-2xl shadow-card;
+  }
+  .field {
+    @apply w-full h-12 rounded-xl border border-line bg-white px-3.5 text-base text-ink;
+  }
+  .field[aria-invalid='true'] {
+    @apply border-danger;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-move text-white font-semibold whitespace-nowrap transition-colors hover:bg-move-dark;
+  }
+  .btn-quiet {
+    @apply inline-flex items-center justify-center gap-2 h-12 px-5 rounded-full text-move-dark font-semibold whitespace-nowrap transition-colors hover:bg-move-soft;
+  }
+  .btn-icon {
+    @apply inline-flex items-center justify-center size-11 shrink-0 rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink;
+  }
+}
+
+/* Bottom sheet on phones, centred dialog from sm up */
+.sheet {
+  overscroll-behavior: contain;
+  @apply w-full max-w-full max-h-[92dvh] mt-auto mb-0 mx-auto bg-white text-ink rounded-t-3xl shadow-raised overflow-y-auto sm:max-w-md sm:my-auto sm:rounded-3xl;
+}
+.sheet::backdrop {
+  background: rgb(31 41 51 / 0.45);
+}
+.sheet[open] {
+  animation: sheet-in 200ms ease-out;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+.ring-value {
+  transition: stroke-dashoffset 700ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
