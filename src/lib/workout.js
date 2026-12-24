@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ACTIVITIES, INTENSITIES } from './fitness'
+import { ACTIVITIES, INTENSITIES, calculateActivity } from './fitness'
+import { dayKey, timeKey } from './dates'
 
 const KEY = 'fitness-tracker:workout'
 const MINUTE = 60_000
@@ -39,6 +40,35 @@ export function useElapsed(workout) {
     return () => clearInterval(timer)
   }, [running])
   return elapsedMs(workout, now)
+}
+
+// Whole minutes so far, or null without a workout. Re-renders once a minute.
+export function useWorkoutMinutes(workout) {
+  const read = () => (workout ? Math.floor(elapsedMs(workout) / MINUTE) : null)
+  const [, refresh] = useState(null)
+  useEffect(() => {
+    if (!workout) return
+    const timer = setInterval(
+      () => refresh(Math.floor(elapsedMs(workout) / MINUTE)),
+      1000,
+    )
+    return () => clearInterval(timer)
+  }, [workout])
+  return read()
+}
+
+// The log entry for a workout. Totals use the exact minutes given; the entry's
+// duration is the completed minutes.
+export function toLogEntry({ type, intensity, startedAt }, minutes, profile) {
+  const started = new Date(startedAt)
+  return {
+    type,
+    intensity,
+    duration: Math.floor(minutes),
+    date: dayKey(started),
+    time: timeKey(started),
+    ...calculateActivity({ type, intensity, duration: minutes }, profile),
+  }
 }
 
 export function formatClock(ms) {

@@ -1,9 +1,11 @@
+import { useMemo } from 'react'
 import { Flame, Footprints, MapPin, Pencil } from 'lucide-react'
 import ProgressRings from './ProgressRings'
 import WeeklyChart from './WeeklyChart'
 import ActivityItem from './ActivityItem'
 import { dayTotals, formatKm, formatNumber } from '../lib/fitness'
 import { dayLabel, timeLabel } from '../lib/dates'
+import { toLogEntry, useWorkoutMinutes } from '../lib/workout'
 
 function SummaryCard({ icon: Icon, label, value, unit, note, className, children }) {
   return (
@@ -24,7 +26,23 @@ function SummaryCard({ icon: Icon, label, value, unit, note, className, children
   )
 }
 
-export default function Dashboard({ state, logs, today, onEditSteps, onSeeAll }) {
+export default function Dashboard({
+  state: saved,
+  workout,
+  logs,
+  today,
+  onEditSteps,
+  onSeeAll,
+}) {
+  // Count the workout in progress, minute by minute, as if it were already logged.
+  const minutes = useWorkoutMinutes(workout)
+  const state = useMemo(
+    () =>
+      minutes
+        ? { ...saved, logs: [...saved.logs, toLogEntry(workout, minutes, saved.profile)] }
+        : saved,
+    [saved, workout, minutes],
+  )
   const totals = dayTotals(state, today)
   const stepsLeft = state.goals.steps - totals.steps
 
@@ -32,7 +50,7 @@ export default function Dashboard({ state, logs, today, onEditSteps, onSeeAll })
     <div className="space-y-4 lg:space-y-5">
       <div className="grid gap-4 lg:grid-cols-2 lg:gap-5">
         <ProgressRings totals={totals} goals={state.goals} />
-        <WeeklyChart state={state} today={today} />
+        <WeeklyChart state={state} today={today} inProgress={Boolean(minutes)} />
       </div>
 
       <section aria-label="Today’s summary" className="grid gap-4 sm:grid-cols-3 lg:gap-5">

@@ -10,9 +10,8 @@ import StepsModal from './components/StepsModal'
 import WorkoutModal from './components/WorkoutModal'
 import WorkoutBar from './components/WorkoutBar'
 import { downloadBackup, loadState, newId, sampleState, saveState } from './lib/storage'
-import { dayKey, parseDay, timeKey } from './lib/dates'
+import { dayKey, parseDay } from './lib/dates'
 import { CATEGORIES } from './lib/exercises'
-import { calculateActivity } from './lib/fitness'
 import {
   elapsedMs,
   loadWorkout,
@@ -20,6 +19,7 @@ import {
   resumeWorkout,
   saveWorkout,
   startWorkout,
+  toLogEntry,
 } from './lib/workout'
 
 const TABS = [
@@ -136,24 +136,15 @@ export default function App() {
   }
 
   function finishWorkout() {
-    const { type, intensity, startedAt } = workout
-    const minutes = elapsedMs(workout) / 60_000
-    const started = new Date(startedAt)
-    // Totals use the exact time; the log shows completed minutes.
     const entry = {
       id: newId(),
-      type,
-      intensity,
-      duration: Math.floor(minutes),
-      date: dayKey(started),
-      time: timeKey(started),
-      ...calculateActivity({ type, intensity, duration: minutes }, state.profile),
+      ...toLogEntry(workout, elapsedMs(workout) / 60_000, state.profile),
     }
     setState((s) => ({ ...s, logs: [...s.logs, entry] }))
     setWorkout(null)
     setModal(null)
     setToast({
-      message: `${type} saved: ${entry.duration} min, ${entry.heartPoints} pts, ${entry.calories} kcal`,
+      message: `${entry.type} saved: ${entry.duration} min, ${entry.heartPoints} pts, ${entry.calories} kcal`,
     })
   }
 
@@ -222,6 +213,7 @@ export default function App() {
         {tab === 'home' && (
           <Dashboard
             state={state}
+            workout={workout}
             logs={logs}
             today={today}
             onEditSteps={() => setModal({ kind: 'steps' })}

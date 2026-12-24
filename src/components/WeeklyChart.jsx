@@ -12,21 +12,24 @@ import {
 import { METRICS, dayTotals, formatNumber } from '../lib/fitness'
 import { dayLabel, lastDays, parseDay } from '../lib/dates'
 
+const workoutCount = (n) => (n === 0 ? 'No workouts' : `${n} workout${n === 1 ? '' : 's'}`)
+
 function ChartTooltip({ active, payload, metric }) {
   if (!active || !payload?.length) return null
-  const { full, value } = payload[0].payload
+  const { full, value, workouts } = payload[0].payload
   return (
     <div className="rounded-xl bg-white px-3 py-2 text-sm shadow-raised">
       <p className="text-muted">{full}</p>
       <p className="font-semibold">
         {formatNumber(value)} {metric.unit}
       </p>
+      <p className="text-muted">{workoutCount(workouts)}</p>
     </div>
   )
 }
 
-export default function WeeklyChart({ state, today }) {
-  const [key, setKey] = useState('steps')
+export default function WeeklyChart({ state, today, inProgress }) {
+  const [key, setKey] = useState('moveMinutes') // the one metric every workout adds to
   const metric = METRICS[key]
   const goal = state.goals[key] // calories has no goal
 
@@ -40,10 +43,13 @@ export default function WeeklyChart({ state, today }) {
             : parseDay(day).toLocaleDateString(undefined, { weekday: 'short' }),
         full: dayLabel(day, today),
         value: dayTotals(state, day)[key],
+        workouts: state.logs.filter((l) => l.date === day).length,
       })),
     [state, today, key],
   )
   const average = data.reduce((sum, d) => sum + d.value, 0) / data.length
+  const workouts = data.reduce((sum, d) => sum + d.workouts, 0)
+  const activeDays = data.filter((d) => d.workouts > 0).length
   const daysMet = goal ? data.filter((d) => d.value >= goal).length : null
 
   return (
@@ -53,6 +59,11 @@ export default function WeeklyChart({ state, today }) {
           <h2 id="week-title" className="text-lg font-semibold">
             Last 7 days
           </h2>
+          <p className="text-sm text-muted">
+            {workoutCount(workouts)}
+            {workouts > 0 && ` on ${activeDays} of 7 days`}
+            {inProgress && ', including the one in progress'}
+          </p>
           <p className="text-sm text-muted">
             {formatNumber(average)} {metric.unit} a day on average
           </p>
