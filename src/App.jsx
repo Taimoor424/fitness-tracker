@@ -5,7 +5,7 @@ import History from './components/History'
 import Profile from './components/Profile'
 import ActivityModal from './components/ActivityModal'
 import StepsModal from './components/StepsModal'
-import { loadState, newId, sampleState, saveState } from './lib/storage'
+import { downloadBackup, loadState, newId, sampleState, saveState } from './lib/storage'
 import { dayKey, parseDay } from './lib/dates'
 
 const TABS = [
@@ -98,13 +98,16 @@ export default function App() {
     })
   }
 
-  function replaceActivity(next, message) {
-    const { logs: oldLogs, daily: oldDaily } = state
-    setState((s) => ({ ...s, ...next }))
-    setToast({
-      message,
-      undo: () => setState((s) => ({ ...s, logs: oldLogs, daily: oldDaily })),
-    })
+  // Every other change replaces the toast, so undo can safely restore the whole state.
+  function replaceData(next, message) {
+    setState({ ...state, ...next })
+    setToast({ message, undo: () => setState(state) })
+  }
+
+  function importBackup({ state: imported, skipped }) {
+    const count = imported.logs.length
+    const summary = `Imported ${count} ${count === 1 ? 'activity' : 'activities'}`
+    replaceData(imported, skipped ? `${summary}, skipped ${skipped} unreadable` : summary)
   }
 
   function saveSteps(steps) {
@@ -183,10 +186,15 @@ export default function App() {
               setState((s) => ({ ...s, ...next }))
               setToast({ message: 'Goals and profile saved' })
             }}
-            onClear={() => replaceActivity({ logs: [], daily: {} }, 'Activity cleared')}
+            onExport={() => {
+              downloadBackup(state)
+              setToast({ message: 'Backup exported' })
+            }}
+            onImport={importBackup}
+            onClear={() => replaceData({ logs: [], daily: {} }, 'Activity cleared')}
             onLoadSample={() => {
               const { logs, daily } = sampleState()
-              replaceActivity({ logs, daily }, 'Sample week loaded')
+              replaceData({ logs, daily }, 'Sample week loaded')
             }}
           />
         )}

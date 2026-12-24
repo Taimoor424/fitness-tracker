@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { Download, Upload } from 'lucide-react'
+import { readBackup } from '../lib/storage'
 
 const GOALS = [
   { key: 'steps', label: 'Steps', unit: 'steps', min: 100, max: 100000 },
@@ -18,11 +20,42 @@ const isValid = (field, text) => {
   )
 }
 
-export default function Profile({ goals, profile, onSave, onLoadSample, onClear }) {
-  const [values, setValues] = useState(() =>
-    Object.fromEntries(FIELDS.map((f) => [f.key, String({ ...goals, ...profile }[f.key])])),
-  )
+const toText = (goals, profile) =>
+  Object.fromEntries(FIELDS.map((f) => [f.key, String({ ...goals, ...profile }[f.key])]))
+
+export default function Profile({
+  goals,
+  profile,
+  onSave,
+  onExport,
+  onImport,
+  onLoadSample,
+  onClear,
+}) {
+  const [values, setValues] = useState(() => toText(goals, profile))
   const [submitted, setSubmitted] = useState(false)
+  const [importError, setImportError] = useState('')
+  const fileInput = useRef(null)
+
+  // Refill the form when an import (or its undo) replaces the saved values.
+  const [shown, setShown] = useState({ goals, profile })
+  if (shown.goals !== goals || shown.profile !== profile) {
+    setShown({ goals, profile })
+    setValues(toText(goals, profile))
+    setSubmitted(false)
+  }
+
+  async function importFile(e) {
+    const file = e.target.files[0]
+    e.target.value = '' // so choosing the same file again still fires
+    if (!file) return
+    setImportError('')
+    try {
+      onImport(await readBackup(file))
+    } catch (error) {
+      setImportError(error.message)
+    }
+  }
 
   function submit(e) {
     e.preventDefault()
@@ -87,8 +120,34 @@ export default function Profile({ goals, profile, onSave, onLoadSample, onClear 
       <section className="card p-5 sm:p-6">
         <h2 className="text-lg font-semibold">Your data</h2>
         <p className="mt-1 mb-3 text-sm text-muted">
-          Everything is stored in this browser only. The app starts with a week of sample
-          activity; clear it when you’re ready to track your own.
+          Everything is stored in this browser only, so export a backup now and then. Importing
+          a backup replaces your current activity, goals and profile.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" className="btn-outline" onClick={onExport}>
+            <Download size={18} aria-hidden="true" />
+            Export backup
+          </button>
+          <button type="button" className="btn-outline" onClick={() => fileInput.current.click()}>
+            <Upload size={18} aria-hidden="true" />
+            Import backup
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            aria-label="Backup file"
+            onChange={importFile}
+          />
+        </div>
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {importError}
+        </p>
+
+        <p className="mt-4 border-t border-line pt-4 text-sm text-muted">
+          The app starts with a week of sample activity. Clear it when you’re ready to track your
+          own.
         </p>
         <div className="-ml-5 flex flex-wrap">
           <button type="button" className="btn-quiet text-danger" onClick={onClear}>

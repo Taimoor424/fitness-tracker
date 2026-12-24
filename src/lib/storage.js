@@ -1,4 +1,4 @@
-import { addDays, dayKey, timeKey } from './dates'
+import { addDays, dayKey, parseDay, timeKey } from './dates'
 import { ACTIVITIES, INTENSITIES, calculateActivity } from './fitness'
 
 const KEY = 'fitness-tracker:v1'
@@ -43,26 +43,46 @@ export function sampleState() {
 }
 
 const isNumber = (n) => Number.isFinite(n) && n >= 0
+const isDay = (d) =>
+  typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && dayKey(parseDay(d)) === d
 const isLog = (l) =>
   l &&
   Object.hasOwn(ACTIVITIES, l.type) &&
   INTENSITIES.includes(l.intensity) &&
   typeof l.id === 'string' &&
-  /^\d{4}-\d\d-\d\d$/.test(l.date) &&
-  /^\d\d:\d\d$/.test(l.time) &&
+  isDay(l.date) &&
+  /^([01]\d|2[0-3]):[0-5]\d$/.test(l.time) &&
   [l.duration, l.heartPoints, l.calories, l.steps, l.distance].every(isNumber)
+
+// Known keys only, falling back to the default for anything missing or unusable.
+const positiveNumbers = (values, defaults) =>
+  Object.fromEntries(
+    Object.entries(defaults).map(([key, fallback]) => {
+      const n = values?.[key]
+      return [key, isNumber(n) && n > 0 ? n : fallback]
+    }),
+  )
+
+// Turns untrusted JSON into a usable state, or null if it isn't one.
+function parseState(raw) {
+  if (!raw || !Array.isArray(raw.logs)) return null
+  const byId = new Map(raw.logs.filter(isLog).map((log) => [log.id, log]))
+  return {
+    goals: positiveNumbers(raw.goals, DEFAULT_GOALS),
+    profile: positiveNumbers(raw.profile, DEFAULT_PROFILE),
+    daily: Object.fromEntries(
+      Object.entries(raw.daily ?? {})
+        .filter(([day, entry]) => isDay(day) && isNumber(entry?.steps))
+        .map(([day, { steps }]) => [day, { steps }]),
+    ),
+    logs: [...byId.values()],
+  }
+}
 
 export function loadState() {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY))
-    if (saved && Array.isArray(saved.logs)) {
-      return {
-        goals: { ...DEFAULT_GOALS, ...saved.goals },
-        profile: { ...DEFAULT_PROFILE, ...saved.profile },
-        daily: saved.daily ?? {},
-        logs: saved.logs.filter(isLog),
-      }
-    }
+    const saved = parseState(JSON.parse(localStorage.getItem(KEY)))
+    if (saved) return saved
   } catch {
     // Unreadable or blocked storage: fall through to sample data.
   }
@@ -76,4 +96,40 @@ export function saveState(state) {
   } catch {
     return false
   }
+}
+
+const APP_ID = 'fitness-tracker'
+const BACKUP_VERSION = 1
+
+export function downloadBackup(state) {
+  const backup = {
+    app: APP_ID,
+    version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    ...state,
+  }
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }),
+  )
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `fitness-tracker-${dayKey()}.json`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+// Resolves to { state, skipped }; rejects with a message fit to show the user.
+export async function readBackup(file) {
+  let raw
+  try {
+    raw = JSON.parse(await file.text())
+  } catch {
+    throw new Error('That file couldn’t be read. Choose a .json file exported from this app.')
+  }
+  const state = raw?.app === APP_ID ? parseState(raw) : null
+  if (!state) throw new Error('That isn’t a Fitness Tracker backup. Nothing was changed.')
+  if (raw.version > BACKUP_VERSION) {
+    throw new Error('That backup is from a newer version of this app. Nothing was changed.')
+  }
+  return { state, skipped: raw.logs.length - state.logs.length }
 }

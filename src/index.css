@@ -53,6 +53,9 @@
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-move text-white font-semibold whitespace-nowrap transition-colors hover:bg-move-dark;
   }
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-2 h-12 px-5 rounded-full border border-line text-move-dark font-semibold whitespace-nowrap transition-colors hover:bg-move-soft;
+  }
   .btn-quiet {
     @apply inline-flex items-center justify-center gap-2 h-12 px-5 rounded-full text-move-dark font-semibold whitespace-nowrap transition-colors hover:bg-move-soft;
   }
