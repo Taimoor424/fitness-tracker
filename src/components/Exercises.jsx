@@ -1,14 +1,19 @@
 import { useState } from 'react'
+import { Play } from 'lucide-react'
 import { StillFigure } from './ExerciseFigure'
 import { CATEGORIES, inCategory, recommend } from '../lib/exercises'
+import { formatSeconds } from '../lib/plan'
 
-function ExerciseCard({ exercise, note, onOpen }) {
+const planLabel = ({ rounds, work }) =>
+  rounds === 1 ? formatSeconds(work) : `${rounds} × ${formatSeconds(work)}`
+
+function ExerciseCard({ exercise, note, plan, onOpen, onStart }) {
   return (
-    <li>
+    <li className="card flex flex-col overflow-hidden transition-shadow hover:shadow-raised">
       <button
         type="button"
         onClick={() => onOpen(exercise)}
-        className="card flex h-full w-full items-center gap-4 overflow-hidden p-3 text-left transition-shadow hover:shadow-raised sm:flex-col sm:items-stretch"
+        className="flex w-full flex-1 items-center gap-4 rounded-2xl p-3 text-left sm:flex-col sm:items-stretch"
       >
         <span className="block h-24 w-28 shrink-0 rounded-xl bg-move-soft p-1 sm:h-36 sm:w-full">
           <StillFigure exercise={exercise} />
@@ -19,12 +24,34 @@ function ExerciseCard({ exercise, note, onOpen }) {
           <span className="block text-sm text-muted">{note ?? exercise.level}</span>
         </span>
       </button>
+      {onStart && (
+        <button
+          type="button"
+          onClick={() => onStart(exercise)}
+          className="mx-3 mb-3 flex h-11 items-center justify-center gap-2 rounded-full bg-move-soft font-semibold text-move-dark hover:bg-move hover:text-white"
+          aria-label={`Start ${exercise.name}, ${planLabel(plan)}`}
+        >
+          <Play size={18} aria-hidden="true" />
+          {planLabel(plan)}
+        </button>
+      )}
     </li>
   )
 }
 
-export default function Exercises({ state, today, onOpen }) {
+// onStart is left out while a workout is already running.
+export default function Exercises({ state, today, onOpen, onStart }) {
   const [filter, setFilter] = useState('All')
+  const card = (exercise, note) => (
+    <ExerciseCard
+      key={exercise.id}
+      exercise={exercise}
+      note={note}
+      plan={state.plans[exercise.id] ?? exercise.plan}
+      onOpen={onOpen}
+      onStart={onStart}
+    />
+  )
   const shown = filter === 'All' ? Object.keys(CATEGORIES) : [filter]
 
   return (
@@ -50,9 +77,7 @@ export default function Exercises({ state, today, onOpen }) {
           </h2>
           <p className="mb-3 text-muted">Based on your goals and recent activity</p>
           <ul className="grid gap-3 sm:grid-cols-3 sm:gap-4">
-            {recommend(state, today).map(({ exercise, reason }) => (
-              <ExerciseCard key={exercise.id} exercise={exercise} note={reason} onOpen={onOpen} />
-            ))}
+            {recommend(state, today).map(({ exercise, reason }) => card(exercise, reason))}
           </ul>
         </section>
       )}
@@ -62,9 +87,7 @@ export default function Exercises({ state, today, onOpen }) {
           <h2 className="text-xl font-semibold">{category}</h2>
           <p className="mb-3 text-muted">{CATEGORIES[category].about}</p>
           <ul className="grid gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-            {inCategory(category).map((exercise) => (
-              <ExerciseCard key={exercise.id} exercise={exercise} onOpen={onOpen} />
-            ))}
+            {inCategory(category).map((exercise) => card(exercise))}
           </ul>
         </section>
       ))}

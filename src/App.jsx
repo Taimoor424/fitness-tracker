@@ -11,13 +11,17 @@ import WorkoutModal from './components/WorkoutModal'
 import WorkoutBar from './components/WorkoutBar'
 import { downloadBackup, loadState, newId, sampleState, saveState } from './lib/storage'
 import { dayKey, parseDay } from './lib/dates'
-import { CATEGORIES } from './lib/exercises'
+import { findExercise } from './lib/exercises'
+import { samePlan } from './lib/plan'
+import { releaseSound, unlockSound } from './lib/sound'
 import {
-  elapsedMs,
+  creditedMs,
   loadWorkout,
   pauseWorkout,
   resumeWorkout,
   saveWorkout,
+  skipPhase,
+  startExercise,
   startWorkout,
   toLogEntry,
 } from './lib/workout'
@@ -74,7 +78,7 @@ function NavLinks({ tab, className }) {
 export default function App() {
   const [state, setState] = useState(loadState)
   const [modal, setModal] = useState(null) // { kind: 'activity', log? } | { kind: 'steps' } |
-  // { kind: 'workout', preset? } | { kind: 'exercise', exercise }
+  // { kind: 'workout' } | { kind: 'exercise', exercise }
   const [workout, setWorkout] = useState(loadWorkout) // the live workout, if any
   const [toast, setToast] = useState(null) // { message, undo? }
   const [saveFailed, setSaveFailed] = useState(false)
@@ -97,12 +101,16 @@ export default function App() {
     [state.logs],
   )
 
+  // An edited exercise keeps its name unless it becomes another type of activity.
+  const keepExercise = (log, entry) =>
+    log.exercise && log.type === entry.type ? { exercise: log.exercise } : {}
+
   function saveActivity(entry) {
     const editing = modal.log
     setState((s) => ({
       ...s,
       logs: editing
-        ? s.logs.map((l) => (l.id === editing.id ? { ...entry, id: l.id } : l))
+        ? s.logs.map((l) => (l.id === editing.id ? { ...entry, id: l.id, ...keepExercise(l, entry) } : l))
         : [...s.logs, { ...entry, id: newId() }],
     }))
     setModal(null)
@@ -138,23 +146,54 @@ export default function App() {
   function finishWorkout() {
     const entry = {
       id: newId(),
-      ...toLogEntry(workout, elapsedMs(workout) / 60_000, state.profile),
+      ...toLogEntry(workout, creditedMs(workout) / 60_000, state.profile),
     }
     setState((s) => ({ ...s, logs: [...s.logs, entry] }))
     setWorkout(null)
+    releaseSound()
     setModal(null)
     setToast({
-      message: `${entry.type} saved: ${entry.duration} min, ${entry.heartPoints} pts, ${entry.calories} kcal`,
+      message: `${findExercise(entry.exercise)?.name ?? entry.type} saved: ${entry.duration} min, ${entry.heartPoints} pts, ${entry.calories} kcal`,
     })
   }
 
   function discardWorkout() {
     setWorkout(null)
+    releaseSound()
     setModal(null)
     setToast({ message: 'Workout discarded', undo: () => setWorkout(workout) })
   }
 
-  const openWorkout = () => setModal({ kind: 'workout' })
+  const planFor = (exercise) => state.plans[exercise.id] ?? exercise.plan
+
+  function changePlan(exercise, plan) {
+    setState((s) => {
+      const { [exercise.id]: _, ...others } = s.plans
+      return {
+        ...s,
+        plans: samePlan(plan, exercise.plan) ? others : { ...others, [exercise.id]: plan },
+      }
+    })
+    setToast(null)
+  }
+
+  const openExercise = (exercise) => setModal({ kind: 'exercise', exercise })
+
+  function beginExercise(exercise) {
+    unlockSound()
+    setWorkout(startExercise(exercise, planFor(exercise)))
+    openExercise(exercise)
+  }
+
+  function resume() {
+    unlockSound()
+    setWorkout(resumeWorkout(workout))
+  }
+
+  const openWorkout = () =>
+    workout?.exercise
+      ? openExercise(findExercise(workout.exercise))
+      : setModal({ kind: 'workout' })
   const openLogger = () => setModal({ kind: 'activity' })
 
   return (
@@ -224,7 +263,8 @@ export default function App() {
           <Exercises
             state={state}
             today={today}
-            onOpen={(exercise) => setModal({ kind: 'exercise', exercise })}
+            onOpen={openExercise}
+            onStart={workout ? undefined : beginExercise}
           />
         )}
         {tab === 'activity' && (
@@ -311,16 +351,22 @@ export default function App() {
       {modal?.kind === 'exercise' && (
         <ExerciseModal
           exercise={modal.exercise}
-          workoutActive={Boolean(workout)}
-          onStart={() =>
-            setModal({ kind: 'workout', preset: CATEGORIES[modal.exercise.category].log })
-          }
+          plan={planFor(modal.exercise)}
+          workout={workout}
+          profile={state.profile}
+          onPlanChange={(plan) => changePlan(modal.exercise, plan)}
+          onStart={() => beginExercise(modal.exercise)}
+          onOpenWorkout={openWorkout}
+          onPause={() => setWorkout(pauseWorkout(workout))}
+          onResume={resume}
+          onSkip={() => setWorkout(skipPhase(workout))}
+          onFinish={finishWorkout}
+          onDiscard={discardWorkout}
           onClose={() => setModal(null)}
         />
       )}
       {modal?.kind === 'workout' && (
         <WorkoutModal
-          preset={modal.preset}
           workout={workout}
           profile={state.profile}
           onStart={(type, intensity) => setWorkout(startWorkout(type, intensity))}

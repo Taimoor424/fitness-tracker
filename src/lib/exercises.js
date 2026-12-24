@@ -46,6 +46,7 @@ const ALL_FOURS = {
   ...toes(180),
 }
 
+// dose is the usual advice in words; plan is the suggested timer, in seconds.
 export const EXERCISES = [
   {
     id: 'jumping-jacks',
@@ -53,6 +54,7 @@ export const EXERCISES = [
     category: 'Cardio',
     level: 'Beginner',
     dose: '3 rounds of 30 seconds',
+    plan: { rounds: 3, work: 30, rest: 15 },
     focus: 'Whole body',
     view: 'front',
     steps: [
@@ -81,6 +83,7 @@ export const EXERCISES = [
     category: 'Cardio',
     level: 'Beginner',
     dose: '3 rounds of 30 seconds',
+    plan: { rounds: 3, work: 30, rest: 15 },
     focus: 'Legs, hips and core',
     steps: [
       'Stand tall with your elbows bent.',
@@ -119,6 +122,7 @@ export const EXERCISES = [
     category: 'Cardio',
     level: 'Intermediate',
     dose: '3 rounds of 20 seconds',
+    plan: { rounds: 3, work: 20, rest: 20 },
     focus: 'Core, shoulders and legs',
     steps: [
       'Start in a high plank with your hands under your shoulders.',
@@ -155,6 +159,7 @@ export const EXERCISES = [
     category: 'Cardio',
     level: 'Advanced',
     dose: '3 sets of 8',
+    plan: { rounds: 3, work: 30, rest: 30 },
     focus: 'Whole body',
     preview: 4,
     steps: [
@@ -209,6 +214,7 @@ export const EXERCISES = [
     category: 'Strength',
     level: 'Beginner',
     dose: '3 sets of 12',
+    plan: { rounds: 3, work: 40, rest: 30 },
     focus: 'Thighs and glutes',
     steps: [
       'Stand with your feet shoulder-width apart.',
@@ -235,6 +241,7 @@ export const EXERCISES = [
     category: 'Strength',
     level: 'Intermediate',
     dose: '3 sets of 8',
+    plan: { rounds: 3, work: 30, rest: 30 },
     focus: 'Chest, shoulders and triceps',
     steps: [
       'Start in a high plank with your hands just wider than your shoulders.',
@@ -271,6 +278,8 @@ export const EXERCISES = [
     category: 'Strength',
     level: 'Beginner',
     dose: '3 sets of 8 each side',
+    plan: { rounds: 6, work: 25, rest: 10 },
+    sides: true, // one side per round
     focus: 'Thighs, glutes and balance',
     steps: [
       'Stand with your feet hip-width apart.',
@@ -307,6 +316,7 @@ export const EXERCISES = [
     category: 'Strength',
     level: 'Beginner',
     dose: '3 sets of 12',
+    plan: { rounds: 3, work: 40, rest: 30 },
     focus: 'Glutes and hamstrings',
     steps: [
       'Lie on your back with your knees bent and feet flat.',
@@ -342,6 +352,7 @@ export const EXERCISES = [
     category: 'Strength',
     level: 'Beginner',
     dose: '3 sets of 10',
+    plan: { rounds: 3, work: 40, rest: 30 },
     focus: 'Biceps',
     prop: 'dumbbells',
     steps: [
@@ -361,6 +372,7 @@ export const EXERCISES = [
     category: 'Core',
     level: 'Beginner',
     dose: '3 holds of 20 to 30 seconds',
+    plan: { rounds: 3, work: 30, rest: 20 },
     focus: 'Abs, back and shoulders',
     preview: 0,
     steps: [
@@ -399,6 +411,7 @@ export const EXERCISES = [
     category: 'Core',
     level: 'Beginner',
     dose: '3 sets of 12',
+    plan: { rounds: 3, work: 30, rest: 20 },
     focus: 'Upper abs',
     steps: [
       'Lie on your back with your knees bent and fingertips behind your ears.',
@@ -435,6 +448,7 @@ export const EXERCISES = [
     category: 'Core',
     level: 'Intermediate',
     dose: '3 sets of 10',
+    plan: { rounds: 3, work: 30, rest: 30 },
     focus: 'Lower abs and hips',
     steps: [
       'Lie flat with your legs straight and hands beside your hips.',
@@ -471,6 +485,7 @@ export const EXERCISES = [
     category: 'Core',
     level: 'Beginner',
     dose: '3 sets of 8 each side',
+    plan: { rounds: 3, work: 40, rest: 20 },
     focus: 'Back, glutes and balance',
     steps: [
       'Start on your hands and knees.',
@@ -505,6 +520,7 @@ export const EXERCISES = [
     category: 'Yoga',
     level: 'Beginner',
     dose: 'Hold for 5 breaths, 3 times',
+    plan: { rounds: 3, work: 30, rest: 15 },
     focus: 'Hamstrings, calves and shoulders',
     steps: [
       'Start on your hands and knees with your toes tucked.',
@@ -541,6 +557,7 @@ export const EXERCISES = [
     category: 'Yoga',
     level: 'Beginner',
     dose: 'Hold for 3 breaths, 4 times',
+    plan: { rounds: 4, work: 20, rest: 10 },
     focus: 'Back and chest',
     steps: [
       'Lie on your front with your hands beside your ribs.',
@@ -579,6 +596,7 @@ export const EXERCISES = [
     category: 'Yoga',
     level: 'Beginner',
     dose: '8 slow breaths',
+    plan: { rounds: 1, work: 60, rest: 0 },
     focus: 'Spine',
     preview: 0,
     steps: [
@@ -612,6 +630,8 @@ export const EXERCISES = [
     category: 'Yoga',
     level: 'Beginner',
     dose: 'Hold for 5 breaths each side',
+    plan: { rounds: 2, work: 30, rest: 10 },
+    sides: true, // one side per round
     focus: 'Legs, hips and shoulders',
     view: 'front',
     steps: [
@@ -650,6 +670,8 @@ export const EXERCISES = [
     category: 'Yoga',
     level: 'Beginner',
     dose: 'Hold for 5 breaths each side',
+    plan: { rounds: 2, work: 30, rest: 10 },
+    sides: true, // one side per round
     focus: 'Balance, ankles and hips',
     view: 'front',
     steps: [
@@ -679,6 +701,7 @@ export const EXERCISES = [
     category: 'Yoga',
     level: 'Beginner',
     dose: 'Rest for 5 to 10 breaths',
+    plan: { rounds: 1, work: 60, rest: 0 },
     focus: 'Back and hips',
     steps: [
       'Start on your hands and knees.',
@@ -708,6 +731,7 @@ export const EXERCISES = [
     category: 'Stretching',
     level: 'Beginner',
     dose: '5 slow reaches each side',
+    plan: { rounds: 1, work: 60, rest: 0 },
     focus: 'Sides and back',
     view: 'front',
     steps: [
@@ -745,6 +769,7 @@ export const EXERCISES = [
     category: 'Stretching',
     level: 'Beginner',
     dose: 'Hold for 20 to 30 seconds, twice',
+    plan: { rounds: 2, work: 30, rest: 10 },
     focus: 'Hamstrings and lower back',
     steps: [
       'Stand with your feet hip-width apart and knees soft.',
@@ -773,6 +798,8 @@ export const EXERCISES = [
     category: 'Stretching',
     level: 'Beginner',
     dose: 'Hold for 20 to 30 seconds each side',
+    plan: { rounds: 2, work: 30, rest: 10 },
+    sides: true, // one side per round
     focus: 'Front of the thighs',
     steps: [
       'Stand tall near a wall in case you need support.',
@@ -799,6 +826,8 @@ export const EXERCISES = [
     category: 'Stretching',
     level: 'Beginner',
     dose: 'Hold for 20 to 30 seconds each side',
+    plan: { rounds: 2, work: 30, rest: 10 },
+    sides: true, // one side per round
     focus: 'Front of the hips',
     steps: [
       'Kneel on one knee with your other foot in front.',
@@ -831,6 +860,8 @@ export const EXERCISES = [
     ],
   },
 ]
+
+export const findExercise = (id) => EXERCISES.find((e) => e.id === id)
 
 export const inCategory = (category) => EXERCISES.filter((e) => e.category === category)
 

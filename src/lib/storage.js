@@ -1,5 +1,7 @@
 import { addDays, dayKey, parseDay, timeKey } from './dates'
 import { ACTIVITIES, INTENSITIES, calculateActivity } from './fitness'
+import { findExercise } from './exercises'
+import { isPlan } from './plan'
 
 const KEY = 'fitness-tracker:v1'
 
@@ -39,7 +41,7 @@ export function sampleState() {
       })
     }
   }
-  return { goals: DEFAULT_GOALS, profile: DEFAULT_PROFILE, daily, logs }
+  return { goals: DEFAULT_GOALS, profile: DEFAULT_PROFILE, daily, logs, plans: {} }
 }
 
 const isNumber = (n) => Number.isFinite(n) && n >= 0
@@ -76,6 +78,12 @@ function parseState(raw) {
         .map(([day, { steps }]) => [day, { steps }]),
     ),
     logs: [...byId.values()],
+    // Exercise timers the user has adjusted, by exercise id.
+    plans: Object.fromEntries(
+      Object.entries(raw.plans ?? {})
+        .filter(([id, plan]) => findExercise(id) && isPlan(plan))
+        .map(([id, { rounds, work, rest }]) => [id, { rounds, work, rest }]),
+    ),
   }
 }
 

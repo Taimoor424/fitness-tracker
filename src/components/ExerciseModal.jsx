@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
 import Sheet from './Sheet'
 import { Figure, Stage } from './ExerciseFigure'
+import { PlanEditor, TimerPanel } from './ExerciseTimer'
 import { poseAt } from '../lib/figure'
+import { calculateActivity } from '../lib/fitness'
+import { phaseAt } from '../lib/plan'
+import { MIN_EXERCISE_MS, creditedMs, useElapsed } from '../lib/workout'
 
 function useClock(playing, speed) {
   const [ms, setMs] = useState(0)
@@ -20,17 +24,18 @@ function useClock(playing, speed) {
   return ms
 }
 
-function Demo({ exercise }) {
+// `hold` freezes the figure while the timer is paused or resting.
+function Demo({ exercise, hold }) {
   // People who prefer reduced motion start paused and can press Play.
   const [playing, setPlaying] = useState(
     () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
   const [slow, setSlow] = useState(false)
-  const { body, cue } = poseAt(exercise, useClock(playing, slow ? 0.5 : 1))
+  const { body, cue } = poseAt(exercise, useClock(playing && !hold, slow ? 0.5 : 1))
 
   return (
     <div className="overflow-hidden rounded-2xl bg-move-soft">
-      <div className="mx-auto aspect-[10/9] max-w-72">
+      <div className="mx-auto aspect-[10/9] max-h-56">
         <Stage label={`Animated figure showing how to do ${exercise.name}`}>
           <Figure body={body} front={exercise.view === 'front'} prop={exercise.prop} />
         </Stage>
@@ -44,9 +49,7 @@ function Demo({ exercise }) {
         >
           {playing ? <Pause size={20} /> : <Play size={20} />}
         </button>
-        <p className="flex-1 text-center font-semibold" data-cue>
-          {cue}
-        </p>
+        <p className="flex-1 text-center font-semibold">{cue}</p>
         <button
           type="button"
           className="h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-move-dark aria-pressed:bg-white"
@@ -60,20 +63,71 @@ function Demo({ exercise }) {
   )
 }
 
-export default function ExerciseModal({ exercise, workoutActive, onStart, onClose }) {
+function Session({ exercise, workout, profile, ...actions }) {
+  const phase = phaseAt(workout.plan, useElapsed(workout))
+  const ms = creditedMs(workout)
+  const credited = { ms, ...calculateActivity({ ...workout, duration: ms / 60_000 }, profile) }
+  const moving = phase.kind === 'work' || phase.kind === 'ready'
+  return (
+    <>
+      {phase.kind !== 'done' && (
+        <Demo exercise={exercise} hold={!moving || workout.runningSince === null} />
+      )}
+      <TimerPanel
+        exercise={exercise}
+        workout={workout}
+        phase={phase}
+        credited={credited}
+        canSave={ms >= MIN_EXERCISE_MS}
+        {...actions}
+      />
+    </>
+  )
+}
+
+export default function ExerciseModal({
+  exercise,
+  plan,
+  workout,
+  profile,
+  onPlanChange,
+  onStart,
+  onOpenWorkout,
+  onClose,
+  ...actions
+}) {
+  const active = workout?.exercise === exercise.id
   return (
     <Sheet title={exercise.name} onClose={onClose}>
       <div className="space-y-5">
-        <Demo exercise={exercise} />
+        {active ? (
+          <Session exercise={exercise} workout={workout} profile={profile} {...actions} />
+        ) : (
+          <>
+            <Demo exercise={exercise} />
+            {workout ? (
+              <button type="button" className="btn-primary w-full" onClick={onOpenWorkout}>
+                Back to your current workout
+              </button>
+            ) : (
+              <PlanEditor
+                exercise={exercise}
+                plan={plan}
+                onChange={onPlanChange}
+                onStart={onStart}
+              />
+            )}
+          </>
+        )}
 
         <dl className="space-y-1.5">
           {[
-            ['Do', exercise.dose],
+            ['Aim for', exercise.dose],
             ['Works', exercise.focus],
             ['Level', exercise.level],
           ].map(([term, value]) => (
             <div key={term} className="flex gap-3">
-              <dt className="w-14 shrink-0 text-muted">{term}</dt>
+              <dt className="w-16 shrink-0 text-muted">{term}</dt>
               <dd className="font-medium">{value}</dd>
             </div>
           ))}
@@ -94,11 +148,6 @@ export default function ExerciseModal({ exercise, workoutActive, onStart, onClos
           <p>{exercise.tip}</p>
           <p className="mt-1 text-sm text-muted">Stop if you feel pain or dizziness.</p>
         </div>
-
-        <button type="button" className="btn-primary w-full" onClick={onStart}>
-          <Play size={20} aria-hidden="true" />
-          {workoutActive ? 'Back to your workout' : 'Start a timed workout'}
-        </button>
       </div>
     </Sheet>
   )
